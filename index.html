@@ -1,0 +1,1512 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>World Data Explorer | Amaro Barros</title>
+  <meta name="description" content="Interactive world data explorer with bubble charts, bar charts, and radar visualizations built with Apache ECharts. A portfolio project by Amaro Barros.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <style>
+    /* =============================================
+       CUSTOM PROPERTIES
+    ============================================= */
+    [data-theme="dark"] {
+      --bg-deep: #06080d;
+      --bg-panel: #0c1017;
+      --bg-card: #111720;
+      --bg-card-hover: #161e2a;
+      --border: #1a2233;
+      --border-glow: #1e3a5f;
+      --text-primary: #e8ecf4;
+      --text-secondary: #7a8ba8;
+      --text-muted: #4a5a74;
+      --accent-cyan: #22d3ee;
+      --accent-cyan-dim: rgba(34, 211, 238, 0.15);
+      --accent-emerald: #34d399;
+      --accent-emerald-dim: rgba(52, 211, 153, 0.12);
+      --accent-amber: #fbbf24;
+      --accent-amber-dim: rgba(251, 191, 36, 0.12);
+      --accent-violet: #a78bfa;
+      --accent-violet-dim: rgba(167, 139, 250, 0.12);
+      --accent-rose: #fb7185;
+      --accent-rose-dim: rgba(251, 113, 133, 0.12);
+      --grid-line: rgba(34, 211, 238, 0.03);
+      --grid-glow1: rgba(34, 211, 238, 0.06);
+      --grid-glow2: rgba(167, 139, 250, 0.04);
+      --shadow-card: rgba(0, 0, 0, 0.3);
+    }
+
+    [data-theme="light"] {
+      --bg-deep: #f4f6fa;
+      --bg-panel: #ffffff;
+      --bg-card: #f0f2f7;
+      --bg-card-hover: #e8ebf2;
+      --border: #d8dce6;
+      --border-glow: #b0bcd4;
+      --text-primary: #1a202c;
+      --text-secondary: #4a5568;
+      --text-muted: #8896ab;
+      --accent-cyan: #0891b2;
+      --accent-cyan-dim: rgba(8, 145, 178, 0.1);
+      --accent-emerald: #059669;
+      --accent-emerald-dim: rgba(5, 150, 105, 0.08);
+      --accent-amber: #d97706;
+      --accent-amber-dim: rgba(217, 119, 6, 0.08);
+      --accent-violet: #7c3aed;
+      --accent-violet-dim: rgba(124, 58, 237, 0.08);
+      --accent-rose: #e11d48;
+      --accent-rose-dim: rgba(225, 29, 72, 0.08);
+      --grid-line: rgba(8, 145, 178, 0.04);
+      --grid-glow1: rgba(8, 145, 178, 0.03);
+      --grid-glow2: rgba(124, 58, 237, 0.02);
+      --shadow-card: rgba(0, 0, 0, 0.06);
+    }
+
+    :root {
+      --font-display: 'Outfit', sans-serif;
+      --font-mono: 'DM Mono', monospace;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --radius-lg: 16px;
+    }
+
+    /* =============================================
+       RESET & BASE
+    ============================================= */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-glow) var(--bg-deep);
+    }
+
+    body {
+      font-family: var(--font-display);
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    ::selection {
+      background: var(--accent-cyan);
+      color: var(--bg-deep);
+    }
+
+    a { color: var(--accent-cyan); text-decoration: none; transition: color 0.2s; }
+    a:hover { color: #67e8f9; }
+
+    /* =============================================
+       GRID BACKGROUND
+    ============================================= */
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-image:
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+    }
+
+    .grid-bg::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 80% 50% at 50% 0%, var(--grid-glow1), transparent 70%),
+                  radial-gradient(ellipse 60% 40% at 80% 100%, var(--grid-glow2), transparent 50%);
+    }
+
+    /* =============================================
+       LAYOUT
+    ============================================= */
+    .main-container {
+      position: relative;
+      z-index: 1;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 20px 48px;
+    }
+
+    /* =============================================
+       TOP BAR
+    ============================================= */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .back-link {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: color 0.2s;
+    }
+
+    .back-link:hover { color: var(--accent-cyan); }
+    .back-link svg { width: 14px; height: 14px; }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 12px;
+      background: var(--accent-cyan-dim);
+      color: var(--accent-cyan);
+      border-radius: 20px;
+      border: 1px solid rgba(34, 211, 238, 0.2);
+      letter-spacing: 0.5px;
+    }
+
+    .pulse {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.4); }
+      50% { opacity: 0.7; box-shadow: 0 0 0 6px rgba(34, 211, 238, 0); }
+    }
+
+    /* =============================================
+       HEADER
+    ============================================= */
+    .header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    .header-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      background: var(--accent-cyan-dim);
+      border: 1px solid rgba(34, 211, 238, 0.2);
+      border-radius: 100px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--accent-cyan);
+      margin-bottom: 16px;
+      letter-spacing: 0.5px;
+    }
+
+    .header h1 {
+      font-size: clamp(28px, 5vw, 42px);
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 10px;
+      background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent-cyan) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .header p {
+      color: var(--text-secondary);
+      font-size: 15px;
+      max-width: 600px;
+      margin: 0 auto;
+      line-height: 1.7;
+    }
+
+    /* =============================================
+       KPI CARDS
+    ============================================= */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s, transform 0.2s;
+    }
+
+    .kpi-card:hover {
+      border-color: var(--border-glow);
+      transform: translateY(-2px);
+    }
+
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+
+    .kpi-card[data-accent="cyan"]::before { background: linear-gradient(90deg, var(--accent-cyan), transparent); }
+    .kpi-card[data-accent="emerald"]::before { background: linear-gradient(90deg, var(--accent-emerald), transparent); }
+    .kpi-card[data-accent="amber"]::before { background: linear-gradient(90deg, var(--accent-amber), transparent); }
+    .kpi-card[data-accent="violet"]::before { background: linear-gradient(90deg, var(--accent-violet), transparent); }
+
+    .kpi-card::after {
+      content: '';
+      position: absolute;
+      top: -40px;
+      right: -40px;
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      opacity: 0.06;
+    }
+
+    .kpi-card[data-accent="cyan"]::after { background: var(--accent-cyan); }
+    .kpi-card[data-accent="emerald"]::after { background: var(--accent-emerald); }
+    .kpi-card[data-accent="amber"]::after { background: var(--accent-amber); }
+    .kpi-card[data-accent="violet"]::after { background: var(--accent-violet); }
+
+    .kpi-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 400;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .kpi-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .kpi-icon svg { width: 16px; height: 16px; }
+
+    .kpi-card[data-accent="cyan"] .kpi-icon { background: var(--accent-cyan-dim); color: var(--accent-cyan); }
+    .kpi-card[data-accent="emerald"] .kpi-icon { background: var(--accent-emerald-dim); color: var(--accent-emerald); }
+    .kpi-card[data-accent="amber"] .kpi-icon { background: var(--accent-amber-dim); color: var(--accent-amber); }
+    .kpi-card[data-accent="violet"] .kpi-icon { background: var(--accent-violet-dim); color: var(--accent-violet); }
+
+    .kpi-value {
+      font-size: 1.9rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      margin-bottom: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-card[data-accent="cyan"] .kpi-value { color: var(--accent-cyan); }
+    .kpi-card[data-accent="emerald"] .kpi-value { color: var(--accent-emerald); }
+    .kpi-card[data-accent="amber"] .kpi-value { color: var(--accent-amber); }
+    .kpi-card[data-accent="violet"] .kpi-value { color: var(--accent-violet); }
+
+    .kpi-sub {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    /* =============================================
+       CHART PANELS
+    ============================================= */
+    .chart-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s;
+    }
+
+    .chart-panel:hover {
+      border-color: var(--border-glow);
+    }
+
+    .chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .chart-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .chart-subtitle {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* =============================================
+       MAIN LAYOUT GRID
+    ============================================= */
+    .content-grid {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    /* =============================================
+       SIDE PANEL
+    ============================================= */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* =============================================
+       FILTER BUTTONS
+    ============================================= */
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .filter-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 6px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.25s;
+      letter-spacing: 0.3px;
+    }
+
+    .filter-btn:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    .filter-btn.active {
+      background: var(--accent-cyan-dim);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.08);
+    }
+
+    /* =============================================
+       SELECTED COUNTRY INFO
+    ============================================= */
+    .selected-info {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 10px 14px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .selected-info .country-name {
+      color: var(--accent-cyan);
+      font-weight: 500;
+    }
+
+    /* =============================================
+       FOOTER
+    ============================================= */
+    .footer-note {
+      text-align: center;
+      margin-top: 40px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.8;
+    }
+
+    .footer-note span {
+      color: var(--accent-cyan);
+    }
+
+    /* =============================================
+       ANIMATIONS
+    ============================================= */
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .fade-in { animation: fadeInUp 0.6s ease-out both; }
+    .fade-in-d1 { animation-delay: 0.1s; }
+    .fade-in-d2 { animation-delay: 0.2s; }
+    .fade-in-d3 { animation-delay: 0.3s; }
+    .fade-in-d4 { animation-delay: 0.4s; }
+
+    /* =============================================
+       THEME TOGGLE
+    ============================================= */
+    .theme-toggle {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.3s, background 0.3s;
+      color: var(--text-muted);
+      margin-left: auto;
+    }
+    .theme-toggle:hover {
+      border-color: var(--border-glow);
+      color: var(--accent-cyan);
+    }
+    .theme-toggle svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .theme-toggle .icon-sun { display: none; }
+    .theme-toggle .icon-moon { display: block; }
+    [data-theme="light"] .theme-toggle .icon-sun { display: block; }
+    [data-theme="light"] .theme-toggle .icon-moon { display: none; }
+
+    /* =============================================
+       RESPONSIVE
+    ============================================= */
+    @media (max-width: 1024px) {
+      .content-grid {
+        grid-template-columns: 1fr;
+      }
+      .bottom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .main-container {
+        padding: 16px 12px 40px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* =============================================
+       ACCESSIBILITY
+    ============================================= */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent-cyan);
+      outline-offset: 3px;
+    }
+
+    :focus:not(:focus-visible) {
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+
+<div class="grid-bg" aria-hidden="true"></div>
+
+<div class="main-container">
+
+  <!-- Top bar -->
+  <nav class="top-bar fade-in" aria-label="Page navigation">
+    <a href="../" class="back-link">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+      back to portfolio
+    </a>
+    <span class="status-badge"><span class="pulse"></span>INTERACTIVE</span>
+    <button class="theme-toggle" id="theme-toggle" aria-label="Switch theme">
+      <svg class="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </nav>
+
+  <main>
+
+    <!-- Header -->
+    <header class="header fade-in fade-in-d1">
+      <div class="header-badge"><span class="pulse"></span>ECHARTS</div>
+      <h1>World Data Explorer</h1>
+      <p>Explore global statistics through interactive visualizations. Click a country bubble to inspect it, or filter by continent to compare regions.</p>
+    </header>
+
+    <!-- KPI Row -->
+    <div class="kpi-grid fade-in fade-in-d2">
+      <div class="kpi-card" data-accent="cyan">
+        <div class="kpi-header">
+          <span class="kpi-label">Countries</span>
+          <div class="kpi-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          </div>
+        </div>
+        <div class="kpi-value" id="kpi-countries">--</div>
+        <div class="kpi-sub">across 6 continents</div>
+      </div>
+      <div class="kpi-card" data-accent="emerald">
+        <div class="kpi-header">
+          <span class="kpi-label">Avg GDP / Capita</span>
+          <div class="kpi-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          </div>
+        </div>
+        <div class="kpi-value" id="kpi-gdp">--</div>
+        <div class="kpi-sub">USD per capita</div>
+      </div>
+      <div class="kpi-card" data-accent="amber">
+        <div class="kpi-header">
+          <span class="kpi-label">World Population</span>
+          <div class="kpi-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+        </div>
+        <div class="kpi-value" id="kpi-pop">--</div>
+        <div class="kpi-sub">total in dataset</div>
+      </div>
+      <div class="kpi-card" data-accent="violet">
+        <div class="kpi-header">
+          <span class="kpi-label">Avg Life Expectancy</span>
+          <div class="kpi-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          </div>
+        </div>
+        <div class="kpi-value" id="kpi-life">--</div>
+        <div class="kpi-sub">years average</div>
+      </div>
+    </div>
+
+    <!-- Main content grid -->
+    <div class="content-grid fade-in fade-in-d3">
+      <!-- Bubble chart -->
+      <div class="chart-panel">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">GDP vs Life Expectancy</div>
+            <div class="chart-subtitle">bubble size = population &middot; click to select</div>
+          </div>
+        </div>
+        <div id="bubble-chart" style="width:100%;height:420px;"></div>
+      </div>
+
+      <!-- Side panel -->
+      <div class="side-panel">
+        <!-- Filters -->
+        <div class="chart-panel">
+          <div class="chart-header">
+            <div class="chart-title">Continent Filter</div>
+          </div>
+          <div class="filter-group" id="filter-group">
+            <button class="filter-btn active" data-continent="All">All</button>
+            <button class="filter-btn" data-continent="Africa">Africa</button>
+            <button class="filter-btn" data-continent="Americas">Americas</button>
+            <button class="filter-btn" data-continent="Asia">Asia</button>
+            <button class="filter-btn" data-continent="Europe">Europe</button>
+            <button class="filter-btn" data-continent="Oceania">Oceania</button>
+          </div>
+          <div class="selected-info" id="selected-info" style="margin-top:12px;">
+            Click a bubble to select a country
+          </div>
+        </div>
+
+        <!-- Bar chart -->
+        <div class="chart-panel" style="flex:1;">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Top 10 by GDP per Capita</div>
+              <div class="chart-subtitle">filtered by continent</div>
+            </div>
+          </div>
+          <div id="bar-chart" style="width:100%;height:240px;"></div>
+        </div>
+
+        <!-- Donut chart -->
+        <div class="chart-panel">
+          <div class="chart-header">
+            <div class="chart-title">Population by Continent</div>
+          </div>
+          <div id="donut-chart" style="width:100%;height:200px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom row -->
+    <div class="bottom-grid fade-in fade-in-d4">
+      <div class="chart-panel">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">World Population Growth</div>
+            <div class="chart-subtitle">historical trend 1950 &ndash; 2024</div>
+          </div>
+        </div>
+        <div id="line-chart" style="width:100%;height:280px;"></div>
+      </div>
+
+      <div class="chart-panel">
+        <div class="chart-header">
+          <div>
+            <div class="chart-title">Country Comparison</div>
+            <div class="chart-subtitle">select a country from the bubble chart</div>
+          </div>
+        </div>
+        <div id="radar-chart" style="width:100%;height:280px;"></div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer-note">
+      Built with <span>Apache ECharts</span> &middot; Interactive data visualization &middot; <a href="../">amarobarros.dev</a>
+    </footer>
+
+  </main>
+</div>
+
+<script>
+// Apply saved theme immediately to prevent flash
+(function() {
+  const saved = localStorage.getItem('theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', saved);
+})();
+
+/* =============================================
+   COUNTRY DATA
+============================================= */
+const COUNTRIES = [
+  // Africa
+  { name: 'Nigeria', continent: 'Africa', population: 223800000, gdpPerCapita: 2184, lifeExpectancy: 53.9, area: 923768 },
+  { name: 'Ethiopia', continent: 'Africa', population: 126500000, gdpPerCapita: 1027, lifeExpectancy: 66.6, area: 1104300 },
+  { name: 'Egypt', continent: 'Africa', population: 109300000, gdpPerCapita: 4295, lifeExpectancy: 72.0, area: 1002450 },
+  { name: 'South Africa', continent: 'Africa', population: 60400000, gdpPerCapita: 6994, lifeExpectancy: 65.3, area: 1221037 },
+  { name: 'Kenya', continent: 'Africa', population: 55100000, gdpPerCapita: 2099, lifeExpectancy: 67.5, area: 580367 },
+  { name: 'Morocco', continent: 'Africa', population: 37500000, gdpPerCapita: 3795, lifeExpectancy: 74.0, area: 446550 },
+  { name: 'Ghana', continent: 'Africa', population: 33500000, gdpPerCapita: 2363, lifeExpectancy: 64.9, area: 238535 },
+  { name: 'Senegal', continent: 'Africa', population: 17700000, gdpPerCapita: 1632, lifeExpectancy: 68.6, area: 196722 },
+
+  // Americas
+  { name: 'United States', continent: 'Americas', population: 334900000, gdpPerCapita: 80035, lifeExpectancy: 77.5, area: 9833520 },
+  { name: 'Brazil', continent: 'Americas', population: 216400000, gdpPerCapita: 8917, lifeExpectancy: 76.1, area: 8515767 },
+  { name: 'Mexico', continent: 'Americas', population: 128900000, gdpPerCapita: 11091, lifeExpectancy: 75.1, area: 1964375 },
+  { name: 'Colombia', continent: 'Americas', population: 52100000, gdpPerCapita: 6630, lifeExpectancy: 77.3, area: 1141748 },
+  { name: 'Argentina', continent: 'Americas', population: 46300000, gdpPerCapita: 13650, lifeExpectancy: 76.7, area: 2780400 },
+  { name: 'Canada', continent: 'Americas', population: 40100000, gdpPerCapita: 52722, lifeExpectancy: 82.7, area: 9984670 },
+  { name: 'Peru', continent: 'Americas', population: 34000000, gdpPerCapita: 7126, lifeExpectancy: 77.0, area: 1285216 },
+  { name: 'Chile', continent: 'Americas', population: 19600000, gdpPerCapita: 16800, lifeExpectancy: 80.7, area: 756102 },
+
+  // Asia
+  { name: 'China', continent: 'Asia', population: 1425000000, gdpPerCapita: 12720, lifeExpectancy: 78.2, area: 9596961 },
+  { name: 'India', continent: 'Asia', population: 1428600000, gdpPerCapita: 2612, lifeExpectancy: 70.8, area: 3287263 },
+  { name: 'Indonesia', continent: 'Asia', population: 277500000, gdpPerCapita: 4788, lifeExpectancy: 72.3, area: 1904569 },
+  { name: 'Pakistan', continent: 'Asia', population: 240500000, gdpPerCapita: 1505, lifeExpectancy: 67.3, area: 881913 },
+  { name: 'Bangladesh', continent: 'Asia', population: 172200000, gdpPerCapita: 2688, lifeExpectancy: 73.6, area: 147570 },
+  { name: 'Japan', continent: 'Asia', population: 123300000, gdpPerCapita: 33950, lifeExpectancy: 84.8, area: 377975 },
+  { name: 'Philippines', continent: 'Asia', population: 117300000, gdpPerCapita: 3623, lifeExpectancy: 72.1, area: 300000 },
+  { name: 'Vietnam', continent: 'Asia', population: 99500000, gdpPerCapita: 4164, lifeExpectancy: 75.8, area: 331212 },
+  { name: 'Thailand', continent: 'Asia', population: 71800000, gdpPerCapita: 7233, lifeExpectancy: 78.7, area: 513120 },
+  { name: 'South Korea', continent: 'Asia', population: 51700000, gdpPerCapita: 32250, lifeExpectancy: 83.7, area: 100210 },
+  { name: 'Saudi Arabia', continent: 'Asia', population: 36900000, gdpPerCapita: 27680, lifeExpectancy: 78.2, area: 2149690 },
+  { name: 'Malaysia', continent: 'Asia', population: 33900000, gdpPerCapita: 12570, lifeExpectancy: 76.9, area: 329847 },
+  { name: 'UAE', continent: 'Asia', population: 9440000, gdpPerCapita: 49450, lifeExpectancy: 79.1, area: 83600 },
+  { name: 'Singapore', continent: 'Asia', population: 5920000, gdpPerCapita: 72795, lifeExpectancy: 84.1, area: 733 },
+  { name: 'Israel', continent: 'Asia', population: 9840000, gdpPerCapita: 54930, lifeExpectancy: 83.0, area: 22145 },
+
+  // Europe
+  { name: 'Germany', continent: 'Europe', population: 84300000, gdpPerCapita: 51384, lifeExpectancy: 81.7, area: 357022 },
+  { name: 'United Kingdom', continent: 'Europe', population: 67700000, gdpPerCapita: 46371, lifeExpectancy: 81.8, area: 243610 },
+  { name: 'France', continent: 'Europe', population: 68000000, gdpPerCapita: 43659, lifeExpectancy: 82.5, area: 640679 },
+  { name: 'Italy', continent: 'Europe', population: 58900000, gdpPerCapita: 35657, lifeExpectancy: 83.5, area: 301340 },
+  { name: 'Spain', continent: 'Europe', population: 47800000, gdpPerCapita: 30996, lifeExpectancy: 83.6, area: 505990 },
+  { name: 'Poland', continent: 'Europe', population: 36800000, gdpPerCapita: 18321, lifeExpectancy: 78.7, area: 312696 },
+  { name: 'Netherlands', continent: 'Europe', population: 17800000, gdpPerCapita: 57101, lifeExpectancy: 82.3, area: 41543 },
+  { name: 'Sweden', continent: 'Europe', population: 10500000, gdpPerCapita: 55873, lifeExpectancy: 83.2, area: 450295 },
+  { name: 'Switzerland', continent: 'Europe', population: 8850000, gdpPerCapita: 93720, lifeExpectancy: 84.0, area: 41285 },
+  { name: 'Norway', continent: 'Europe', population: 5500000, gdpPerCapita: 87925, lifeExpectancy: 83.3, area: 385207 },
+  { name: 'Portugal', continent: 'Europe', population: 10300000, gdpPerCapita: 25065, lifeExpectancy: 82.1, area: 92212 },
+
+  // Oceania
+  { name: 'Australia', continent: 'Oceania', population: 26500000, gdpPerCapita: 65366, lifeExpectancy: 83.3, area: 7692024 },
+  { name: 'New Zealand', continent: 'Oceania', population: 5200000, gdpPerCapita: 48781, lifeExpectancy: 82.5, area: 268021 },
+  { name: 'Papua New Guinea', continent: 'Oceania', population: 10100000, gdpPerCapita: 2845, lifeExpectancy: 65.4, area: 462840 },
+];
+
+const HISTORICAL_POP = [
+  { year: 1950, population: 2.5 },
+  { year: 1960, population: 3.0 },
+  { year: 1970, population: 3.7 },
+  { year: 1980, population: 4.4 },
+  { year: 1990, population: 5.3 },
+  { year: 2000, population: 6.1 },
+  { year: 2005, population: 6.5 },
+  { year: 2010, population: 6.9 },
+  { year: 2015, population: 7.4 },
+  { year: 2020, population: 7.8 },
+  { year: 2024, population: 8.1 },
+];
+
+const CONTINENT_COLORS = {
+  'Africa':   '#fb7185',
+  'Americas': '#22d3ee',
+  'Asia':     '#fbbf24',
+  'Europe':   '#a78bfa',
+  'Oceania':  '#34d399',
+};
+
+const SERIES_COLORS = ['#22d3ee', '#34d399', '#fbbf24', '#a78bfa', '#fb7185', '#60a5fa'];
+
+/* =============================================
+   STATE
+============================================= */
+let activeContinent = 'All';
+let selectedCountry = null;
+
+/* =============================================
+   ECHARTS INSTANCES
+============================================= */
+let bubbleChart, barChart, donutChart, lineChart, radarChart;
+
+function getThemeColors() {
+  const s = getComputedStyle(document.documentElement);
+  return {
+    textPrimary: s.getPropertyValue('--text-primary').trim(),
+    textSecondary: s.getPropertyValue('--text-secondary').trim(),
+    textMuted: s.getPropertyValue('--text-muted').trim(),
+    bgCard: s.getPropertyValue('--bg-card').trim(),
+    bgPanel: s.getPropertyValue('--bg-panel').trim(),
+    border: s.getPropertyValue('--border').trim(),
+    cyan: s.getPropertyValue('--accent-cyan').trim(),
+    emerald: s.getPropertyValue('--accent-emerald').trim(),
+    amber: s.getPropertyValue('--accent-amber').trim(),
+    violet: s.getPropertyValue('--accent-violet').trim(),
+    rose: s.getPropertyValue('--accent-rose').trim(),
+  };
+}
+
+function getFilteredCountries() {
+  if (activeContinent === 'All') return COUNTRIES;
+  return COUNTRIES.filter(c => c.continent === activeContinent);
+}
+
+/* =============================================
+   KPI UPDATE
+============================================= */
+function updateKPIs() {
+  const data = getFilteredCountries();
+  const count = data.length;
+  const avgGdp = data.reduce((s, c) => s + c.gdpPerCapita, 0) / count;
+  const totalPop = data.reduce((s, c) => s + c.population, 0);
+  const avgLife = data.reduce((s, c) => s + c.lifeExpectancy, 0) / count;
+
+  document.getElementById('kpi-countries').textContent = count;
+  document.getElementById('kpi-gdp').textContent = '$' + Math.round(avgGdp).toLocaleString();
+  document.getElementById('kpi-pop').textContent = formatPopulation(totalPop);
+  document.getElementById('kpi-life').textContent = avgLife.toFixed(1);
+}
+
+function formatPopulation(pop) {
+  if (pop >= 1e9) return (pop / 1e9).toFixed(2) + 'B';
+  if (pop >= 1e6) return (pop / 1e6).toFixed(1) + 'M';
+  return pop.toLocaleString();
+}
+
+/* =============================================
+   BUBBLE CHART
+============================================= */
+function initBubbleChart() {
+  bubbleChart = echarts.init(document.getElementById('bubble-chart'), null, { renderer: 'canvas' });
+  updateBubbleChart();
+
+  bubbleChart.on('click', function(params) {
+    if (params.componentType === 'series') {
+      const country = COUNTRIES.find(c => c.name === params.data[4]);
+      if (country) {
+        selectedCountry = country;
+        updateSelectedInfo();
+        updateRadarChart();
+        updateBarChart();
+      }
+    }
+  });
+}
+
+function updateBubbleChart() {
+  const data = getFilteredCountries();
+  const tc = getThemeColors();
+
+  // Group by continent
+  const continents = [...new Set(data.map(c => c.continent))];
+
+  const series = continents.map(cont => {
+    const items = data.filter(c => c.continent === cont);
+    return {
+      name: cont,
+      type: 'scatter',
+      data: items.map(c => {
+        const popNorm = Math.sqrt(c.population / 1e6) * 2.2;
+        return [c.gdpPerCapita, c.lifeExpectancy, popNorm, c.continent, c.name, c.population];
+      }),
+      symbolSize: function(val) {
+        return Math.max(val[2], 6);
+      },
+      itemStyle: {
+        color: CONTINENT_COLORS[cont],
+        borderColor: 'rgba(255,255,255,0.15)',
+        borderWidth: 1,
+        opacity: 0.85,
+      },
+      emphasis: {
+        itemStyle: {
+          borderColor: '#fff',
+          borderWidth: 2,
+          opacity: 1,
+          shadowBlur: 20,
+          shadowColor: CONTINENT_COLORS[cont],
+        }
+      },
+    };
+  });
+
+  const option = {
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: tc.bgCard,
+      borderColor: tc.border,
+      borderWidth: 1,
+      textStyle: { color: tc.textPrimary, fontFamily: 'DM Mono, monospace', fontSize: 12 },
+      formatter: function(params) {
+        const d = params.data;
+        return '<strong style="color:' + CONTINENT_COLORS[d[3]] + '">' + d[4] + '</strong><br/>' +
+          '<span style="color:' + tc.textSecondary + '">GDP/capita:</span> $' + d[0].toLocaleString() + '<br/>' +
+          '<span style="color:' + tc.textSecondary + '">Life exp:</span> ' + d[1] + ' years<br/>' +
+          '<span style="color:' + tc.textSecondary + '">Population:</span> ' + formatPopulation(d[5]) + '<br/>' +
+          '<span style="color:' + tc.textSecondary + '">Continent:</span> ' + d[3];
+      }
+    },
+    legend: {
+      data: continents,
+      bottom: 0,
+      textStyle: { color: tc.textSecondary, fontFamily: 'DM Mono, monospace', fontSize: 11 },
+      itemWidth: 12,
+      itemHeight: 12,
+      icon: 'circle',
+    },
+    grid: {
+      left: 60,
+      right: 20,
+      top: 16,
+      bottom: 50,
+    },
+    xAxis: {
+      type: 'log',
+      name: 'GDP per Capita (USD)',
+      nameLocation: 'center',
+      nameGap: 30,
+      nameTextStyle: { color: tc.textMuted, fontFamily: 'DM Mono, monospace', fontSize: 11 },
+      axisLabel: {
+        color: tc.textSecondary,
+        fontFamily: 'DM Mono, monospace',
+        fontSize: 10,
+        formatter: function(val) {
+          if (val >= 1000) return '$' + (val/1000) + 'k';
+          return '$' + val;
+        }
+      },
+      axisLine: { lineStyle: { color: tc.border } },
+      splitLine: { lineStyle: { color: tc.border, opacity: 0.4 } },
+      min: 800,
+    },
+    yAxis: {
+      type: 'value',
+      name: 'Life Expectancy (years)',
+      nameLocation: 'center',
+      nameGap: 42,
+      nameTextStyle: { color: tc.textMuted, fontFamily: 'DM Mono, monospace', fontSize: 11 },
+      axisLabel: { color: tc.textSecondary, fontFamily: 'DM Mono, monospace', fontSize: 10 },
+      axisLine: { lineStyle: { color: tc.border } },
+      splitLine: { lineStyle: { color: tc.border, opacity: 0.4 } },
+      min: 50,
+      max: 90,
+    },
+    series: series,
+    animationDuration: 800,
+    animationEasing: 'cubicInOut',
+  };
+
+  bubbleChart.setOption(option, true);
+}
+
+/* =============================================
+   BAR CHART
+============================================= */
+function initBarChart() {
+  barChart = echarts.init(document.getElementById('bar-chart'), null, { renderer: 'canvas' });
+  updateBarChart();
+}
+
+function updateBarChart() {
+  const data = getFilteredCountries()
+    .sort((a, b) => b.gdpPerCapita - a.gdpPerCapita)
+    .slice(0, 10);
+  const tc = getThemeColors();
+
+  const option = {
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      backgroundColor: tc.bgCard,
+      borderColor: tc.border,
+      borderWidth: 1,
+      textStyle: { color: tc.textPrimary, fontFamily: 'DM Mono, monospace', fontSize: 11 },
+      formatter: function(params) {
+        const p = params[0];
+        return '<strong>' + p.name + '</strong><br/>GDP/capita: $' + p.value.toLocaleString();
+      }
+    },
+    grid: {
+      left: 4,
+      right: 50,
+      top: 4,
+      bottom: 4,
+      containLabel: true,
+    },
+    xAxis: {
+      type: 'value',
+      axisLabel: {
+        color: tc.textSecondary,
+        fontFamily: 'DM Mono, monospace',
+        fontSize: 9,
+        formatter: function(val) {
+          return '$' + (val / 1000) + 'k';
+        }
+      },
+      axisLine: { lineStyle: { color: tc.border } },
+      splitLine: { lineStyle: { color: tc.border, opacity: 0.3 } },
+    },
+    yAxis: {
+      type: 'category',
+      data: data.map(c => c.name).reverse(),
+      axisLabel: {
+        color: tc.textSecondary,
+        fontFamily: 'DM Mono, monospace',
+        fontSize: 10,
+        width: 80,
+        overflow: 'truncate',
+      },
+      axisLine: { lineStyle: { color: tc.border } },
+      axisTick: { show: false },
+    },
+    series: [{
+      type: 'bar',
+      data: data.map(c => ({
+        value: c.gdpPerCapita,
+        itemStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+            { offset: 0, color: tc.cyan + '4d' },
+            { offset: 1, color: selectedCountry && selectedCountry.name === c.name ? tc.cyan : tc.cyan + 'b3' }
+          ]),
+          borderRadius: [0, 4, 4, 0],
+        },
+        emphasis: {
+          itemStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+              { offset: 0, color: tc.cyan + '80' },
+              { offset: 1, color: tc.cyan }
+            ]),
+          }
+        }
+      })).reverse(),
+      barWidth: '60%',
+      animationDuration: 600,
+      animationEasing: 'cubicOut',
+    }],
+  };
+
+  barChart.setOption(option, true);
+}
+
+/* =============================================
+   DONUT CHART
+============================================= */
+function initDonutChart() {
+  donutChart = echarts.init(document.getElementById('donut-chart'), null, { renderer: 'canvas' });
+  updateDonutChart();
+}
+
+function updateDonutChart() {
+  const continentPop = {};
+  const data = getFilteredCountries();
+  const tc = getThemeColors();
+  data.forEach(c => {
+    continentPop[c.continent] = (continentPop[c.continent] || 0) + c.population;
+  });
+
+  const pieData = Object.keys(continentPop).map(cont => ({
+    name: cont,
+    value: continentPop[cont],
+    itemStyle: { color: CONTINENT_COLORS[cont] },
+  }));
+
+  const option = {
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: tc.bgCard,
+      borderColor: tc.border,
+      borderWidth: 1,
+      textStyle: { color: tc.textPrimary, fontFamily: 'DM Mono, monospace', fontSize: 11 },
+      formatter: function(params) {
+        return '<strong style="color:' + CONTINENT_COLORS[params.name] + '">' + params.name + '</strong><br/>' +
+          formatPopulation(params.value) + ' (' + params.percent + '%)';
+      }
+    },
+    series: [{
+      type: 'pie',
+      radius: ['45%', '72%'],
+      center: ['50%', '50%'],
+      data: pieData,
+      label: {
+        show: true,
+        color: tc.textSecondary,
+        fontFamily: 'DM Mono, monospace',
+        fontSize: 10,
+        formatter: '{b}',
+      },
+      labelLine: {
+        lineStyle: { color: tc.border },
+      },
+      emphasis: {
+        itemStyle: {
+          shadowBlur: 20,
+          shadowColor: 'rgba(0,0,0,0.5)',
+        },
+        label: { fontWeight: 'bold' },
+      },
+      itemStyle: {
+        borderColor: tc.bgCard,
+        borderWidth: 2,
+      },
+      animationType: 'scale',
+      animationDuration: 800,
+      animationEasing: 'cubicInOut',
+    }],
+  };
+
+  donutChart.setOption(option, true);
+}
+
+/* =============================================
+   LINE CHART
+============================================= */
+function initLineChart() {
+  lineChart = echarts.init(document.getElementById('line-chart'), null, { renderer: 'canvas' });
+  const tc = getThemeColors();
+
+  const option = {
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: tc.bgCard,
+      borderColor: tc.border,
+      borderWidth: 1,
+      textStyle: { color: tc.textPrimary, fontFamily: 'DM Mono, monospace', fontSize: 11 },
+      formatter: function(params) {
+        const p = params[0];
+        return '<strong>' + p.axisValue + '</strong><br/>Population: ' + p.value + ' billion';
+      }
+    },
+    grid: {
+      left: 50,
+      right: 20,
+      top: 16,
+      bottom: 36,
+    },
+    xAxis: {
+      type: 'category',
+      data: HISTORICAL_POP.map(d => d.year.toString()),
+      axisLabel: { color: tc.textSecondary, fontFamily: 'DM Mono, monospace', fontSize: 10 },
+      axisLine: { lineStyle: { color: tc.border } },
+      axisTick: { lineStyle: { color: tc.border } },
+    },
+    yAxis: {
+      type: 'value',
+      name: 'Billions',
+      nameTextStyle: { color: tc.textMuted, fontFamily: 'DM Mono, monospace', fontSize: 10 },
+      axisLabel: { color: tc.textSecondary, fontFamily: 'DM Mono, monospace', fontSize: 10 },
+      axisLine: { lineStyle: { color: tc.border } },
+      splitLine: { lineStyle: { color: tc.border, opacity: 0.4 } },
+      min: 2,
+    },
+    series: [{
+      type: 'line',
+      data: HISTORICAL_POP.map(d => d.population),
+      smooth: true,
+      symbol: 'circle',
+      symbolSize: 8,
+      lineStyle: {
+        color: tc.cyan,
+        width: 3,
+      },
+      itemStyle: {
+        color: tc.cyan,
+        borderColor: tc.bgCard,
+        borderWidth: 2,
+      },
+      areaStyle: {
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: tc.cyan + '40' },
+          { offset: 1, color: tc.cyan + '05' }
+        ]),
+      },
+      emphasis: {
+        itemStyle: {
+          borderColor: tc.cyan,
+          borderWidth: 3,
+          shadowBlur: 12,
+          shadowColor: tc.cyan + '66',
+        }
+      },
+      animationDuration: 1200,
+      animationEasing: 'cubicInOut',
+    }],
+  };
+
+  lineChart.setOption(option);
+}
+
+/* =============================================
+   RADAR CHART
+============================================= */
+function initRadarChart() {
+  radarChart = echarts.init(document.getElementById('radar-chart'), null, { renderer: 'canvas' });
+  updateRadarChart();
+}
+
+function updateRadarChart() {
+  // Compute max values for normalization
+  const maxGdp = Math.max(...COUNTRIES.map(c => c.gdpPerCapita));
+  const maxPop = Math.max(...COUNTRIES.map(c => c.population));
+  const maxLife = Math.max(...COUNTRIES.map(c => c.lifeExpectancy));
+  const maxArea = Math.max(...COUNTRIES.map(c => c.area));
+  const tc = getThemeColors();
+
+  let seriesData = [];
+  let countryLabel = 'No country selected';
+
+  if (selectedCountry) {
+    countryLabel = selectedCountry.name;
+    seriesData = [{
+      value: [
+        (selectedCountry.gdpPerCapita / maxGdp * 100).toFixed(1),
+        (selectedCountry.population / maxPop * 100).toFixed(1),
+        (selectedCountry.lifeExpectancy / maxLife * 100).toFixed(1),
+        (selectedCountry.area / maxArea * 100).toFixed(1),
+        ((selectedCountry.gdpPerCapita * selectedCountry.population) / (maxGdp * maxPop) * 100 * 50).toFixed(1),
+      ],
+      name: selectedCountry.name,
+      areaStyle: {
+        color: tc.cyan + '26',
+      },
+      lineStyle: {
+        color: tc.cyan,
+        width: 2,
+      },
+      itemStyle: {
+        color: tc.cyan,
+        borderColor: tc.bgCard,
+        borderWidth: 2,
+      },
+    }];
+  } else {
+    // Show average
+    const avg = {
+      gdp: COUNTRIES.reduce((s, c) => s + c.gdpPerCapita, 0) / COUNTRIES.length,
+      pop: COUNTRIES.reduce((s, c) => s + c.population, 0) / COUNTRIES.length,
+      life: COUNTRIES.reduce((s, c) => s + c.lifeExpectancy, 0) / COUNTRIES.length,
+      area: COUNTRIES.reduce((s, c) => s + c.area, 0) / COUNTRIES.length,
+    };
+    countryLabel = 'World Average';
+    seriesData = [{
+      value: [
+        (avg.gdp / maxGdp * 100).toFixed(1),
+        (avg.pop / maxPop * 100).toFixed(1),
+        (avg.life / maxLife * 100).toFixed(1),
+        (avg.area / maxArea * 100).toFixed(1),
+        30,
+      ],
+      name: 'World Average',
+      areaStyle: {
+        color: tc.textMuted + '26',
+      },
+      lineStyle: {
+        color: tc.textMuted,
+        width: 2,
+        type: 'dashed',
+      },
+      itemStyle: {
+        color: tc.textMuted,
+        borderColor: tc.bgCard,
+        borderWidth: 2,
+      },
+    }];
+  }
+
+  const option = {
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: tc.bgCard,
+      borderColor: tc.border,
+      borderWidth: 1,
+      textStyle: { color: tc.textPrimary, fontFamily: 'DM Mono, monospace', fontSize: 11 },
+    },
+    radar: {
+      indicator: [
+        { name: 'GDP/Cap', max: 100 },
+        { name: 'Population', max: 100 },
+        { name: 'Life Exp', max: 100 },
+        { name: 'Area', max: 100 },
+        { name: 'Total GDP', max: 100 },
+      ],
+      shape: 'polygon',
+      splitNumber: 4,
+      axisName: {
+        color: tc.textSecondary,
+        fontFamily: 'DM Mono, monospace',
+        fontSize: 10,
+      },
+      splitArea: {
+        areaStyle: {
+          color: [tc.bgCard + '00', tc.border + '33'],
+        }
+      },
+      splitLine: {
+        lineStyle: { color: tc.border },
+      },
+      axisLine: {
+        lineStyle: { color: tc.border },
+      },
+    },
+    series: [{
+      type: 'radar',
+      data: seriesData,
+      animationDuration: 600,
+      animationEasing: 'cubicOut',
+    }],
+  };
+
+  radarChart.setOption(option, true);
+}
+
+/* =============================================
+   SELECTED INFO
+============================================= */
+function updateSelectedInfo() {
+  const el = document.getElementById('selected-info');
+  if (selectedCountry) {
+    el.innerHTML = 'Selected: <span class="country-name">' + selectedCountry.name + '</span> &middot; ' +
+      selectedCountry.continent + ' &middot; Pop: ' + formatPopulation(selectedCountry.population);
+  } else {
+    el.textContent = 'Click a bubble to select a country';
+  }
+}
+
+/* =============================================
+   FILTER HANDLING
+============================================= */
+function setupFilters() {
+  const btns = document.querySelectorAll('.filter-btn');
+  btns.forEach(btn => {
+    btn.addEventListener('click', function() {
+      btns.forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      activeContinent = this.dataset.continent;
+
+      // Reset selected country if not in filtered set
+      if (selectedCountry && activeContinent !== 'All' && selectedCountry.continent !== activeContinent) {
+        selectedCountry = null;
+        updateSelectedInfo();
+      }
+
+      updateKPIs();
+      updateBubbleChart();
+      updateBarChart();
+      updateDonutChart();
+      updateRadarChart();
+    });
+  });
+}
+
+/* =============================================
+   RESIZE HANDLING
+============================================= */
+function handleResize() {
+  if (bubbleChart) bubbleChart.resize();
+  if (barChart) barChart.resize();
+  if (donutChart) donutChart.resize();
+  if (lineChart) lineChart.resize();
+  if (radarChart) radarChart.resize();
+}
+
+let resizeTimer;
+window.addEventListener('resize', function() {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(handleResize, 150);
+});
+
+/* =============================================
+   INIT
+============================================= */
+function init() {
+  updateKPIs();
+  initBubbleChart();
+  initBarChart();
+  initDonutChart();
+  initLineChart();
+  initRadarChart();
+  setupFilters();
+}
+
+/* =============================================
+   THEME HANDLING
+============================================= */
+function onThemeChange(theme) {
+  const c = getThemeColors();
+
+  // Update CONTINENT_COLORS to match theme accent values
+  CONTINENT_COLORS['Africa'] = c.rose;
+  CONTINENT_COLORS['Americas'] = c.cyan;
+  CONTINENT_COLORS['Asia'] = c.amber;
+  CONTINENT_COLORS['Europe'] = c.violet;
+  CONTINENT_COLORS['Oceania'] = c.emerald;
+
+  // Re-render all charts with fresh theme colors
+  updateBubbleChart();
+  updateBarChart();
+  updateDonutChart();
+  updateRadarChart();
+
+  // Update line chart colors
+  if (lineChart) {
+    lineChart.setOption({
+      tooltip: {
+        backgroundColor: c.bgCard,
+        borderColor: c.border,
+        textStyle: { color: c.textPrimary },
+      },
+      xAxis: {
+        axisLabel: { color: c.textSecondary },
+        axisLine: { lineStyle: { color: c.border } },
+        axisTick: { lineStyle: { color: c.border } },
+      },
+      yAxis: {
+        nameTextStyle: { color: c.textMuted },
+        axisLabel: { color: c.textSecondary },
+        axisLine: { lineStyle: { color: c.border } },
+        splitLine: { lineStyle: { color: c.border, opacity: 0.4 } },
+      },
+      series: [{
+        lineStyle: { color: c.cyan },
+        itemStyle: {
+          color: c.cyan,
+          borderColor: c.bgCard,
+        },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: c.cyan + '40' },
+            { offset: 1, color: c.cyan + '05' }
+          ]),
+        },
+        emphasis: {
+          itemStyle: {
+            borderColor: c.cyan,
+            shadowColor: c.cyan + '66',
+          }
+        },
+      }],
+    });
+  }
+}
+
+// Theme toggle
+const themeToggle = document.getElementById('theme-toggle');
+themeToggle.addEventListener('click', () => {
+  const current = document.documentElement.getAttribute('data-theme');
+  const next = current === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('theme', next);
+  onThemeChange(next);
+});
+
+// Wait for DOM
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+</script>
+</body>
+</html>
